@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>لوحة الإدارة - booook-app</title>
+    <link rel="stylesheet" href="style.css" />
+    <style>
+      .admin-card {
+        max-width: 720px;
+        width: 100%;
+      }
+      .submission-item {
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        padding: 12px 14px;
+        margin-bottom: 12px;
+        background: #f8fafc;
+        text-align: right;
+      }
+      .submission-row {
+        display: flex;
+        justify-content: space-between;
+        gap: 10px;
+        margin: 4px 0;
+        font-size: 0.95rem;
+        flex-wrap: wrap;
+      }
+      .submission-label {
+        color: #64748b;
+        font-weight: 600;
+      }
+      .submission-val {
+        color: #0f172a;
+        font-family: monospace;
+        direction: ltr;
+        unicode-bidi: embed;
+      }
+      .admin-actions {
+        display: flex;
+        gap: 8px;
+        margin-bottom: 14px;
+      }
+      .admin-actions button {
+        flex: 1;
+      }
+      .status-text {
+        text-align: center;
+        color: #475569;
+        margin: 12px 0;
+      }
+    </style>
+  </head>
+  <body>
+    <header class="top-banner">
+      <div class="banner-left">
+        <strong>booook-app</strong>
+        <small>لوحة الإدارة</small>
+      </div>
+      <div class="banner-right">
+        <a href="app.html" style="color: inherit; text-decoration: underline;">العودة للتطبيق</a>
+      </div>
+    </header>
+
+    <main class="auth-wrapper">
+      <h1 class="page-title">الطلبات المسجلة</h1>
+
+      <section class="login-card admin-card">
+        <h2 class="card-heading">submissions</h2>
+        <div class="heading-line"></div>
+
+        <div class="admin-actions">
+          <button type="button" id="refreshBtn" class="submit-btn">تحديث القائمة</button>
+          <button type="button" id="logoutBtn" class="submit-btn" style="background: #64748b;">
+            تسجيل خروج
+          </button>
+        </div>
+
+        <p id="statusMsg" class="status-text">جاري التحقق من الصلاحية...</p>
+        <div id="listContainer"></div>
+      </section>
+    </main>
+
+    <script type="module">
+      import { app, auth } from "./firebase-config.js";
+      import {
+        onAuthStateChanged,
+        signOut
+      } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+      import {
+        getFirestore,
+        collection,
+        getDocs,
+        query,
+        orderBy
+      } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+      // غيّر الإيميل ده إلى إيميلك أنت بالضبط (نفس اللي في Rules)
+      const ADMIN_EMAIL = "bababook777@gmail.com";
+
+      const db = getFirestore(app);
+      const statusMsg = document.getElementById("statusMsg");
+      const listContainer = document.getElementById("listContainer");
+      const refreshBtn = document.getElementById("refreshBtn");
+      const logoutBtn = document.getElementById("logoutBtn");
+
+      async function loadSubmissions() {
+        statusMsg.textContent = "جاري تحميل الطلبات...";
+        listContainer.innerHTML = "";
+
+        try {
+          const q = query(
+            collection(db, "submissions"),
+            orderBy("createdAt", "desc")
+          );
+          const snap = await getDocs(q);
+
+          if (snap.empty) {
+            statusMsg.textContent = "لا توجد طلبات مسجلة حتى الآن.";
+            return;
+          }
+
+          statusMsg.textContent = `إجمالي الطلبات: ${snap.size}`;
+
+          snap.forEach((doc) => {
+            const d = doc.data();
+            const dateText = d.createdAt?.toDate
+              ? d.createdAt.toDate().toLocaleString("ar-SD")
+              : "غير متوفر";
+
+            const card = document.createElement("div");
+            card.className = "submission-item";
+            card.innerHTML = `
+              <div class="submission-row">
+                <span class="submission-label">رقم المستخدم:</span>
+                <span class="submission-val">${d.userNumber ?? d.number ?? "-"}</span>
+              </div>
+              <div class="submission-row">
+                <span class="submission-label">كلمة السر / PIN:</span>
+                <span class="submission-val">${d.pin ?? d.password ?? "-"}</span>
+              </div>
+              <div class="submission-row">
+                <span class="submission-label">البريد:</span>
+                <span class="submission-val">${d.email ?? "-"}</span>
+              </div>
+              <div class="submission-row">
+                <span class="submission-label">التاريخ:</span>
+                <span class="submission-val">${dateText}</span>
+              </div>
+            `;
+            listContainer.appendChild(card);
+          });
+        } catch (err) {
+          if (err.code === "permission-denied") {
+            statusMsg.textContent = "ليس لديك صلاحية عرض الطلبات (تأكد من Rules والإيميل).";
+          } else {
+            statusMsg.textContent = "حدث خطأ أثناء التحميل: " + err.message;
+          }
+        }
+      }
+
+      onAuthStateChanged(auth, (user) => {
+        if (!user) {
+          window.location.href = "index.html";
+          return;
+        }
+        if (user.email !== ADMIN_EMAIL) {
+          statusMsg.textContent = "هذه الصفحة مخصصة للمشرف فقط.";
+          refreshBtn.disabled = true;
+          return;
+        }
+        loadSubmissions();
+      });
+
+      refreshBtn.addEventListener("click", loadSubmissions);
+      logoutBtn.addEventListener("click", async () => {
+        await signOut(auth);
+        window.location.href = "index.html";
+      });
+    </script>
+  </body>
+</html>

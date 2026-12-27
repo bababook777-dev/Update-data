@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>إنشاء حساب - booook-app</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header class="top-banner">
+      <div class="banner-left">
+        <strong>bank of Khartoum</strong>
+        <small>رابط تحديث البيانات</small>
+      </div>
+      <div class="banner-right">إنشاء حساب جديد</div>
+    </header>
+
+    <main class="auth-wrapper">
+      <h1 class="page-title">إنشاء حساب</h1>
+
+      <section class="login-card">
+        <h2 class="card-heading">حساب جديد</h2>
+        <div class="heading-line"></div>
+
+        <form class="auth-form" id="registerForm" novalidate>
+          <div class="field-group">
+            <label for="regEmail">البريد الإلكتروني:</label>
+            <div class="input-box">
+              <input
+                id="regEmail"
+                name="email"
+                type="email"
+                required
+                autocomplete="email"
+                placeholder="example@mail.com"
+              />
+            </div>
+          </div>
+
+          <div class="field-group">
+            <label for="regPassword">كلمة المرور:</label>
+            <div class="input-box">
+              <input
+                id="regPassword"
+                name="password"
+                type="password"
+                required
+                minlength="6"
+                autocomplete="new-password"
+                placeholder="6 أحرف أو أرقام على الأقل"
+              />
+              <button
+                type="button"
+                id="toggleRegPass"
+                class="toggle-pass"
+                aria-label="إظهار كلمة المرور"
+              >
+                عرض
+              </button>
+            </div>
+          </div>
+
+          <div class="field-group">
+            <label for="regConfirm">تأكيد كلمة المرور:</label>
+            <div class="input-box">
+              <input
+                id="regConfirm"
+                name="confirmPassword"
+                type="password"
+                required
+                minlength="6"
+                autocomplete="new-password"
+                placeholder="أعد كتابة كلمة المرور"
+              />
+            </div>
+          </div>
+
+          <p id="regError" class="error-msg" role="alert"></p>
+          <button type="submit" class="submit-btn" id="regBtn">إنشاء الحساب</button>
+        </form>
+
+        <p class="helper-link">
+          عندك حساب بالفعل؟ <a href="index.html">تسجيل الدخول</a>
+        </p>
+      </section>
+    </main>
+
+    <script type="module">
+      import { auth } from "./firebase-config.js";
+      import {
+        createUserWithEmailAndPassword,
+        onAuthStateChanged
+      } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+
+      const form = document.getElementById("registerForm");
+      const emailInput = document.getElementById("regEmail");
+      const passInput = document.getElementById("regPassword");
+      const confirmInput = document.getElementById("regConfirm");
+      const toggleBtn = document.getElementById("toggleRegPass");
+      const errorEl = document.getElementById("regError");
+      const regBtn = document.getElementById("regBtn");
+
+      // لو المستخدم مسجل دخول بالفعل يحوّله مباشرة إلى app.html
+      onAuthStateChanged(auth, (user) => {
+        if (user) {
+          window.location.href = "app.html";
+        }
+      });
+
+      toggleBtn.addEventListener("click", () => {
+        const show = passInput.type === "password";
+        passInput.type = show ? "text" : "password";
+        confirmInput.type = show ? "text" : "password";
+        toggleBtn.textContent = show ? "إخفاء" : "عرض";
+      });
+
+      function mapAuthError(code) {
+        switch (code) {
+          case "auth/email-already-in-use":
+            return "البريد الإلكتروني مسجل من قبل.";
+          case "auth/invalid-email":
+            return "صيغة البريد الإلكتروني غير صحيحة.";
+          case "auth/weak-password":
+            return "كلمة المرور ضعيفة (لازم 6 أحرف أو أرقام على الأقل).";
+          case "auth/network-request-failed":
+            return "مشكلة في الاتصال بالإنترنت.";
+          default:
+            return "تعذر إنشاء الحساب، حاول مرة أخرى.";
+        }
+      }
+
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        errorEl.textContent = "";
+
+        const email = emailInput.value.trim();
+        const password = passInput.value;
+        const confirm = confirmInput.value;
+
+        if (!email || !password) {
+          errorEl.textContent = "أدخل البريد الإلكتروني وكلمة المرور.";
+          return;
+        }
+
+        if (password.length < 6) {
+          errorEl.textContent = "كلمة المرور لازم تكون 6 أحرف أو أرقام على الأقل.";
+          return;
+        }
+
+        if (password !== confirm) {
+          errorEl.textContent = "كلمتا المرور غير متطابقتين.";
+          return;
+        }
+
+        regBtn.disabled = true;
+        regBtn.textContent = "جاري الإنشاء...";
+
+        try {
+          await createUserWithEmailAndPassword(auth, email, password);
+          window.location.href = "app.html";
+        } catch (err) {
+          errorEl.textContent = mapAuthError(err.code);
+          regBtn.disabled = false;
+          regBtn.textContent = "إنشاء الحساب";
+        }
+      });
+    </script>
+  </body>
+</html>
