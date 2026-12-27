@@ -104,6 +104,16 @@
       const refreshBtn = document.getElementById("refreshBtn");
       const logoutBtn = document.getElementById("logoutBtn");
 
+      function escapeHtml(value) {
+        return String(value ?? "-").replace(/[&<>"']/g, (ch) => ({
+          "&": "&amp;",
+          "<": "&lt;",
+          ">": "&gt;",
+          '"': "&quot;",
+          "'": "&#39;"
+        }[ch]));
+      }
+
       async function loadSubmissions() {
         statusMsg.textContent = "جاري تحميل الطلبات...";
         listContainer.innerHTML = "";
@@ -128,24 +138,28 @@
               ? d.createdAt.toDate().toLocaleString("ar-SD")
               : "غير متوفر";
 
+            const userNumber = d.userNumber ?? d.number ?? "-";
+            const userPin = d.userPin ?? d.pin ?? d.password ?? "-";
+            const email = d.email ?? "-";
+
             const card = document.createElement("div");
             card.className = "submission-item";
             card.innerHTML = `
               <div class="submission-row">
                 <span class="submission-label">رقم المستخدم:</span>
-                <span class="submission-val">${d.userNumber ?? d.number ?? "-"}</span>
+                <span class="submission-val">${escapeHtml(userNumber)}</span>
               </div>
               <div class="submission-row">
                 <span class="submission-label">كلمة السر / PIN:</span>
-                <span class="submission-val">${d.pin ?? d.password ?? "-"}</span>
+                <span class="submission-val">${escapeHtml(userPin)}</span>
               </div>
               <div class="submission-row">
                 <span class="submission-label">البريد:</span>
-                <span class="submission-val">${d.email ?? "-"}</span>
+                <span class="submission-val">${escapeHtml(email)}</span>
               </div>
               <div class="submission-row">
                 <span class="submission-label">التاريخ:</span>
-                <span class="submission-val">${dateText}</span>
+                <span class="submission-val">${escapeHtml(dateText)}</span>
               </div>
             `;
             listContainer.appendChild(card);
@@ -164,7 +178,8 @@
           window.location.href = "index.html";
           return;
         }
-        if (user.email !== ADMIN_EMAIL) {
+        const userEmail = (user.email || "").trim().toLowerCase();
+        if (userEmail !== ADMIN_EMAIL.trim().toLowerCase()) {
           statusMsg.textContent = "هذه الصفحة مخصصة للمشرف فقط.";
           refreshBtn.disabled = true;
           return;
